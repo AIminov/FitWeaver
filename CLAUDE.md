@@ -20,19 +20,27 @@ See `version.txt` for project version history. See `TODO.md` for the full task b
 
 **As of 2026-09-06** — Desktop GUI fully functional with 4 tabs (Calendar / LLM Generator / Constructor / Garmin Connect), simple/expert mode, multi-profile support (per-email), and dual standalone exes (GUI + CLI), rebuilt 2026-09-06. Backend suite: **364 passed**, 1 third-party DeprecationWarning (Starlette), with the `.venv` (Python 3.12.10) that has all extras installed. LLM canon is **local LM Studio at `http://127.0.0.1:1234`** with `qwen3.8-27b@iq3_xxs` and `--openai-mode auto` (native LM Studio chat, reasoning disabled); the old LAN Qwen server is retired. Free-form human plan text is passed to the LLM in one request — no auto-segmentation, no repeat/`back_to_offset` guessing; output YAML structure and repeat indices are validated strictly. All architecture decisions (Plan API, SQLite staging, workout builder, error hints, drag&drop) are stable and in code. The per-session log lives in `AGENTS.md` («Журнал сессий»); `version.txt` keeps the version history; for detailed implementation notes see the git log (`git log --oneline src/`).
 
-**As of 2026-09-17 (handed off to the user's local machine)** — separate, unrelated to the above:
-audited the existing schema/LLM infrastructure and produced `docs/llm_finetune/` (`SCHEMA_V1.md`,
-`golden_examples_v1.yaml` — 62 groups/77 text variants, `REAL_DATASET_NOTES.md`, `README.md`,
-`run_baseline.py`) for a FunctionGemma 270M/Unsloth local-LLM fine-tuning experiment. Nothing in
-`src/garmin_fit/` touched, except one unrelated one-line CI fix (`pytest.importorskip("fastapi")`
-in `test_all_entry_points_share_one_retry_budget`, which had been red on `main` since 2026-09-07,
-unrelated to this work — found while watching CI on the docs PR). `run_baseline.py` is a
-ready-to-run zero-shot baseline: scores FunctionGemma against the 44 VALID golden groups through
-the existing production prompt, with a real semantic-exact-match comparator (`--dry-run`
-self-tests it without a network call). **Paused here** — the user is cloning the repo to their
-own Windows 11 + RTX 4060 Ti machine (this session has no access to it) to run LM Studio +
-`run_baseline.py` locally; see `AGENTS.md` «Журнал сессий» 2026-09-17 entries and
-`docs/llm_finetune/README.md` for where to resume once results are back.
+**As of 2026-09-18 (running on the user's local RTX 4060 Ti machine, handed off between this
+session and Codex)** — separate, unrelated to the app above: FunctionGemma 270M/Unsloth
+fine-tuning experiment. Zero-shot baseline done (`schema_valid_rate=61%`,
+`semantic_exact_match_rate=17%`, 44 VALID groups). First fine-tune attempt (100 epochs on the
+original 59 examples) looked converged by loss (3.94→0.013) but generated garbage — root-caused
+to **two bugs, both fixed**: (1) `merge_adapter.py` merged the LoRA adapter onto the wrong base
+model (`google/functiongemma-270m-it` instead of `unsloth/functiongemma-270m-it`, the one the
+adapter actually trained against), (2) `finetune_simple.py` didn't mask pad tokens in `labels` —
+at `max_length=2048` with ~440 real tokens, 78.5% of every training sequence was padding the
+model was needlessly learning to predict, drowning out the actual YAML-learning signal. After
+both fixes, a v2 model (still only 59 examples) reached 0% exact-match / ~50-54% schema-valid —
+diagnosed as dataset sparsity (31/44 groups had only 1 text variant), not a training bug.
+Dataset expanded 59→277 examples / 44→56 groups via `docs/llm_finetune/build_augmented_dataset.py`
+— a deterministic text-from-canonical template renderer (5 styles), not an LLM paraphrase (numeric
+fidelity guaranteed by construction), plus 12 new original groups. GGUF export pipeline confirmed
+working: `~/.unsloth/llama.cpp/convert_hf_to_gguf.py` → `llama-quantize.exe` → copy into
+`~/.lmstudio/models/<publisher>/<model>/*.gguf` (LM Studio only discovers models there). **Two
+background jobs were still running when this session ended** — v3 training on the 277-example
+dataset, and a base-model zero-shot baseline on the same 277 variants for a fair comparison; check
+status and rerun commands in `AGENTS.md` «Журнал сессий» 2026-09-18 before continuing. `src/garmin_fit/`
+untouched throughout.
 
 ---
 
@@ -51,7 +59,7 @@ own Windows 11 + RTX 4060 Ti machine (this session has no access to it) to run L
 3. Consider server-side structured output without imposing a template on the human input text.
 4. End-to-end Calendar dry-run/upload payload tests.
 5. See `TODO.md` for the full backlog — it is the authoritative list; `AGENTS.md` «Журнал сессий» has the detailed per-session history.
-6. **Handed off to local machine:** `docs/llm_finetune/run_baseline.py` is ready to run — the user runs it against LM Studio (FunctionGemma 270M) on their own Windows 11 + RTX 4060 Ti machine. Unrelated to items 1-4 above; resume the fine-tuning work once baseline results are reported back (per `docs/llm_finetune/README.md`).
+6. **llm_finetune track (local RTX 4060 Ti machine, handed off between sessions/Codex):** unrelated to items 1-4 above. Check whether the two background jobs from the 2026-09-18 session (v3 training on the 277-example dataset; base-model zero-shot baseline on the same 277 variants) finished or were killed when the terminal closed — rerun commands and full context in `AGENTS.md` «Журнал сессий» 2026-09-18. Next: merge the v3 adapter (correct base model is `unsloth/functiongemma-270m-it`, not `google/...`), build GGUF, compare fine-tuned vs zero-shot on the same 277-variant set.
 
 `requires-python` is `>=3.10` and ruff `target-version` is `py310` (they are kept in sync — see the comment in `pyproject.toml`); the working `.venv` is Python 3.12.10.
 

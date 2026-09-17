@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 from datasets import Dataset
-from transformers import TrainingArguments, Trainer, DataCollatorForLanguageModeling
+from transformers import TrainingArguments, Trainer, default_data_collator
 from unsloth import FastLanguageModel
 
 logging.basicConfig(level=logging.INFO)
@@ -18,7 +18,7 @@ GOLDEN_FILE = PROJECT_ROOT / "docs" / "llm_finetune" / "golden_examples_v1.yaml"
 
 def main(
     model_id: str = "unsloth/functiongemma-270m-it",
-    output_dir: str = "Build_artifacts/functiongemma-270m-finetuned",
+    output_dir: str = "Build_artifacts/functiongemma-270m-finetuned-v2",
     epochs: int = 3,
     batch_size: int = 2,
 ):
@@ -83,10 +83,18 @@ def main(
         output = tokenizer(
             examples["text"],
             truncation=True,
-            max_length=2048,
+            max_length=1024,
             padding="max_length",
         )
-        output["labels"] = output["input_ids"].copy()
+        # Mask padding positions with -100 so the loss isn't dominated by
+        # trivially predicting pad tokens (real content is ~440/2048 tokens
+        # with the old max_length=2048 -- 78% padding was swamping the
+        # gradient signal despite loss looking converged).
+        pad_id = tokenizer.pad_token_id
+        output["labels"] = [
+            [tok if tok != pad_id else -100 for tok in ids]
+            for ids in output["input_ids"]
+        ]
         return output
 
     train_dataset = dataset.map(tokenize_fn, batched=True, remove_columns=["text"])
@@ -111,7 +119,7 @@ def main(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
-        data_collator=DataCollatorForLanguageModeling(tokenizer, mlm=False),
+        data_collator=default_data_collator,
     )
 
     logger.info("Starting fine-tuning...")
@@ -126,7 +134,7 @@ def main(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-id", default="unsloth/functiongemma-270m-it")
-    parser.add_argument("--output-dir", default="Build_artifacts/functiongemma-270m-finetuned")
+    parser.add_argument("--output-dir", default="Build_artifacts/functiongemma-270m-finetuned-v2")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--batch-size", type=int, default=2)
 

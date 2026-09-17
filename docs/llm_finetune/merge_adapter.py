@@ -13,10 +13,16 @@ logger = logging.getLogger(__name__)
 
 def main(
     checkpoint_path: str = "Build_artifacts/functiongemma-270m-finetuned/checkpoint-800",
-    base_model: str = "google/functiongemma-270m-it",
+    base_model: str = "unsloth/functiongemma-270m-it",
     output_path: str = "Build_artifacts/functiongemma-270m-finetuned-merged",
 ):
-    """Merge fine-tuned checkpoint into standalone model."""
+    """Merge fine-tuned checkpoint into standalone model.
+
+    base_model MUST match adapter_config.json's base_model_name_or_path exactly
+    (check with: grep base_model_name_or_path <checkpoint>/adapter_config.json).
+    Merging onto a different-precision base than the adapter was trained
+    against silently produces garbage generations despite a converged loss.
+    """
 
     checkpoint_path = Path(checkpoint_path)
     output_path = Path(output_path)
@@ -50,7 +56,7 @@ def main(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Merge LoRA adapter with base model")
     parser.add_argument("--checkpoint", default="Build_artifacts/functiongemma-270m-finetuned/checkpoint-800")
-    parser.add_argument("--base", default="google/functiongemma-270m-it")
+    parser.add_argument("--base", default="unsloth/functiongemma-270m-it")
     parser.add_argument("--output", default="Build_artifacts/functiongemma-270m-finetuned-merged")
     args = parser.parse_args()
 

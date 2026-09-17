@@ -18,6 +18,90 @@ See `version.txt` for project version history. See `TODO.md` for the full task b
 
 ## Журнал сессий
 
+### 2026-09-18 — найден и исправлен баг паддинга/маски labels, GGUF-пайплайн, расширение датасета до 277 примеров (передано Codex)
+
+Продолжение вчерашнего fine-tuning на локальной машине пользователя (Windows 11 + RTX 4060 Ti,
+`C:\Users\imino\OneDrive\Desktop\my_g`, окружение с torch/unsloth — отдельный
+`C:\Users\imino\.unsloth\studio\unsloth_studio\` venv, НЕ основной `.venv` проекта).
+
+**1. GGUF-конвертация заработала.** Рабочий путь: `~/.unsloth/llama.cpp/convert_hf_to_gguf.py`
+(ставится вместе с Unsloth, поддерживает Gemma3) → `llama-quantize.exe`
+(WinGet `ggml.llamacpp`) → Q4_K_M. Ollama не годится (`unsupported MLX architecture:
+Gemma3TextModel`). LM Studio видит модели только из `~/.lmstudio/models/<publisher>/<model>/*.gguf`
+— копировать вручную, «Load model → путь» не работает.
+
+**2. Первый мёрдж адаптера был битый по двум причинам** (обе исправлены в
+`docs/llm_finetune/merge_adapter.py`):
+   - `merge_adapter.py` мёржил на `google/functiongemma-270m-it`, а адаптер обучался на
+     `unsloth/functiongemma-270m-it` (LoRA-дельты не подходят чужим весам). Исправлено на
+     `unsloth/functiongemma-270m-it`, `load_in_4bit=False`.
+   - Кто-то ранее перезаписал `config.json` смёрженной модели через `AutoModel.from_pretrained`
+     (не `AutoModelForCausalLM`) в одном из debug-скриптов конвертации — `architectures` стало
+     `Gemma3TextModel` (энкодер без LM-головы) вместо `Gemma3ForCausalLM`. Починили вручную,
+     но конечная причина — не гонять `AutoModel.save_pretrained` в директорию смёрженной модели.
+
+**3. Главный найденный баг — маска labels на паддинге (`finetune_simple.py`).** С прошлого
+дообучения (100 эпох, loss 3.94→1.62/0.013) модель НЕ воспроизводила схему даже на train-примере,
+несмотря на "хороший" loss. Причина: `max_length=2048` при реальном контенте ~440 токенов →
+78.5% каждой последовательности — pad-токены, а `labels = input_ids.copy()` без маски
+означало, что loss в основном измерял тривиальное предсказание паддинга, а не YAML. Исправлено:
+`max_length` (сейчас 1024, был экспериментально 512), явная маска `-100` на pad-позициях в
+labels, `default_data_collator` вместо `DataCollatorForLanguageModeling` (чтобы не зависеть от
+неявного поведения коллатора). После фикса модель на train-примере стала выдавать реальную
+YAML-структуру со всеми нужными ключами (`workouts/steps/type/intensity/...`) — качественный
+скачок относительно полного мусора до фикса.
+
+**4. Первый честный прогон (v2, обучен на исходных 59 примерах, фикс маски применён) дал
+0% exact-match, ~50-54% schema-valid** (44 группы, GGUF Q4_K_M и f16 — разница в пределах
+шума, квантование не виновато). Диагноз: 59 примеров на 44 группы (31/44 групп — всего
+1 вариант текста) — датасет слишком мал/разрежен, чтобы 270M-модель выучила *правило* сборки
+`filename`/`type_code`, а не отдельные строки. Симптомы: зацикливание повторов слова в
+`filename`, ~50% невалидного YAML (незаэкранированные спецсимволы в тексте), придуманные
+значения `filename`/`name`/`type_code`.
+
+**5. Расширение датасета — `docs/llm_finetune/build_augmented_dataset.py` (НЕ через LLM-парафраз,
+осознанно).** Первая идея (парафраз через `qwen3.8-27b@iq3_xxs` + валидация round-trip) была
+реализована в `docs/llm_finetune/augment_dataset.py`, но заменена на детерминированный подход:
+текст вариантов генерируется НАПРЯМУЮ из полей `canonical` (km/pace/hr/seconds) через
+шаблонизатор с 5 стилями (formal_plan/numbered_header/list_style/conversational/coach_shorthand)
+— числовая точность гарантирована конструктивно, LLM в цикле нет, риска дрейфа чисел нет.
+Учтена вложенность `repeat` (back_to_offset может указывать на диапазон, содержащий другой
+`repeat`) — для нативной группы `nested_repeat_3sets_4x400` вложенный разворот даёт семантически
+неверный текст (проверено вручную), поэтому такие случаи детектируются и безопасно
+пропускаются (группа остаётся с исходным количеством вариантов, а не с испорченным текстом).
+Добавлено 12 новых оригинальных групп (`NEW_GROUPS` в скрипте) — **не скопированы из реальных
+планов** (copyright), это оригинальный текст в духе уже принятой в датасете конвенции
+`source: web_inspired`, закрывающий структурные пробелы (лестница без repeat, standalone
+`time_pace`-темпо, hill sprints, run/walk для новичков и т.д.). Каждая новая каноника проверена
+`WorkoutPlanSchema` + `validate_plan_data_detailed` перед записью. Итог: **56 VALID групп,
+277 вариантов** (было 44/59), файл-бэкап `golden_examples_v1.yaml.bak2` (оригинал до
+расширения) и `.bak` (после первого — неиспользуемого — LLM-парафраз запуска, тоже сохранён).
+Важно: `desc` в canonical часто на английском — шаблонизатор сознательно НЕ подставляет его
+в русский текст (был баг, из-за которого получались смешанные русско-английские фразы),
+вместо этого — своя таблица `TYPE_CODE_LABEL_RU`.
+
+**6. Побочный вывод про метрики.** Ранее сохранённый `llm_finetune_baseline.functiongemma-270m-it.json`
+(zero-shot, продакшен-промпт, до фикса) показывает `schema_valid_rate=61%`,
+`semantic_exact_match_rate=17%` — пользователь вспоминал первое число как «около 70%», второе
+как то, что обсуждалось как «baseline». Это РАЗНЫЕ метрики, не путать при сравнении.
+
+**7. Что осталось недоделанным / IN PROGRESS на конец сессии (оба фоновых процесса могли
+прерваться при закрытии терминала — проверить и перезапустить при необходимости):**
+   - Дообучение v3 на расширенном датасете (277 примеров, 25 эпох, `--output-dir
+     Build_artifacts/functiongemma-270m-finetuned-v3`) — было на ~17% (148/875 шагов) на
+     момент остановки документирования. Команда для перезапуска:
+     `C:/Users/imino/.unsloth/studio/unsloth_studio/Scripts/python.exe docs/llm_finetune/finetune_simple.py --epochs 25 --batch-size 2 --output-dir Build_artifacts/functiongemma-270m-finetuned-v3`
+   - Baseline-тест на **базовой** (не дообученной) `functiongemma-270m-it@bf16` через
+     продакшен-промпт (`run_baseline.py --openai-mode chat` — `auto`/нативный LM Studio режим
+     падает с `reasoning` ошибкой, FunctionGemma не reasoning-модель) — было на ~40%
+     (111/277) на момент остановки. Цель — честное сравнение zero-shot vs fine-tuned на ОДНОМ
+     и том же (новом, 277-вариантном) датасете.
+   - После обоих: смёржить v3-адаптер (`merge_adapter.py --checkpoint
+     Build_artifacts/functiongemma-270m-finetuned-v3/checkpoint-<N>`), собрать GGUF
+     (`convert_hf_to_gguf.py` → `llama-quantize`), положить в LM Studio, прогнать
+     `docs/llm_finetune/run_finetuned_v2_baseline_lmstudio.py` (работает для любой
+     LM Studio модели через `--model`) на всех 277 вариантах, сравнить с базовой моделью.
+
 ### 2026-09-17 (продолжение IV) — fine-tuning FunctionGemma 270M (100 эпох) и тестирование
 
 **Fine-tuning завершён:**
@@ -907,6 +991,11 @@ smoke-тест (headless `App()`: 3 панели в PanedWindow, hint сраба
 3. End-to-end Calendar dry-run/upload payload tests.
 4. Decide and document the minimum supported Python (`requires-python` says >=3.10, ruff/CI target 3.13).
 5. See `TODO.md` for the full backlog — it is the authoritative list.
+6. **llm_finetune track (separate, on the user's local RTX 4060 Ti machine, handed off between
+   this session and Codex):** two background jobs were still running when the 2026-09-18 session
+   ended (training v3 on the augmented 277-example dataset, and a base-model zero-shot baseline
+   for comparison) — check `AGENTS.md` «Журнал сессий» 2026-09-18 entry for exact rerun commands
+   and current state before starting new work on this track.
 
 **Working style preferences:**
 - Communicate in Russian, code/commits in English
