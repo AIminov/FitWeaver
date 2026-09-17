@@ -18,6 +18,44 @@ See `version.txt` for project version history. See `TODO.md` for the full task b
 
 ## Журнал сессий
 
+### 2026-09-18 (продолжение) — v3 регрессировал (галлюцинация схемы), увеличен LoRA rank, v4 запущен
+
+Продолжение записи ниже в тот же день. После расширения датасета до 277 примеров/56 групп,
+обучили v3 (25 эпох, те же r=16/α=16 LoRA — иначе не менялось) и прогнали
+`run_finetuned_v2_baseline_lmstudio.py` на GGUF Q4_K_M через LM Studio (56 тестов — по одному
+варианту на группу, не все 277; полный 277-вариантный прогон ещё не делали).
+
+**Результат v3 оказался ХУЖЕ v2:** schema-valid 8.9% (5/56) против ~50% у v2, exact-match 0%
+у обоих. Разбор сырого сгенерированного YAML показал не просто мусор, а **галлюцинацию
+несуществующей схемы**: выдуманные имена полей (`pace_low`/`pace_high` вместо реальных
+`pace_fast`/`pace_slow`), несуществующие типы шагов (`time_pace_open`, `duty_pause`,
+`progression_step`), посторонние ключи (`reviews`, `independent_doer`,
+`recommended_intensi...`). Причина: v2 видел каждый из 59 примеров 100 раз (эпохи), v3 —
+каждый из 277 примеров всего 25 раз; несмотря на то что суммарный объём "примеро-проходов"
+у v3 даже немного больше (277×25=6925 vs 59×100=5900), для LoRA с capacity всего 1.4%
+параметров (r=16, 3.8M обучаемых) важнее число повторений конкретного примера, а не общий
+объём — с 25 повторениями модель не успела зафиксировать точный словарь схемы и начала его
+путать/выдумывать.
+
+**Решение (обсуждено с пользователем, выбран вариант "увеличить LoRA rank"):** `r=16→32`,
+`lora_alpha=16→32` в `finetune_simple.py` (см. комментарий в коде на месте изменения) — больше
+обучаемых параметров, лучше шанс зафиксировать точный словарь схемы на более разнообразном
+датасете при том же числе эпох. Если одного этого не хватит — следующий кандидат: увеличить
+число эпох (сейчас 25, можно 40-60), НЕ уменьшая датасет обратно.
+
+**IN PROGRESS на конец сессии:** обучение v4 (`Build_artifacts/functiongemma-270m-finetuned-v4`,
+r=32/α=32, 25 эпох, те же 277 примеров) только запущено, может прерваться при закрытии
+терминала. Команда для перезапуска:
+`C:/Users/imino/.unsloth/studio/unsloth_studio/Scripts/python.exe docs/llm_finetune/finetune_simple.py --epochs 25 --batch-size 2 --output-dir Build_artifacts/functiongemma-270m-finetuned-v4`
+Дальше — тот же цикл: `merge_adapter.py --checkpoint .../checkpoint-<N>` (base model
+`unsloth/functiongemma-270m-it`) → `convert_hf_to_gguf.py` → `llama-quantize` → скопировать в
+`~/.lmstudio/models/fitweaver/.../` → **перезапустить LM Studio** (после этой сессии он один
+раз перестал видеть рантайм GGUF — "No LM Runtime found for model format 'gguf'!", лечится
+перезапуском приложения) → `run_finetuned_v2_baseline_lmstudio.py --model
+functiongemma-270m-finetuned-v4`. Стоит также прогнать полный тест на всех 277 вариантах
+(не только по одному на группу), чтобы увидеть устойчивость по стилям (formal/shorthand/
+conversational/...), а не только средний результат.
+
 ### 2026-09-18 — найден и исправлен баг паддинга/маски labels, GGUF-пайплайн, расширение датасета до 277 примеров (передано Codex)
 
 Продолжение вчерашнего fine-tuning на локальной машине пользователя (Windows 11 + RTX 4060 Ti,
@@ -992,10 +1030,12 @@ smoke-тест (headless `App()`: 3 панели в PanedWindow, hint сраба
 4. Decide and document the minimum supported Python (`requires-python` says >=3.10, ruff/CI target 3.13).
 5. See `TODO.md` for the full backlog — it is the authoritative list.
 6. **llm_finetune track (separate, on the user's local RTX 4060 Ti machine, handed off between
-   this session and Codex):** two background jobs were still running when the 2026-09-18 session
-   ended (training v3 on the augmented 277-example dataset, and a base-model zero-shot baseline
-   for comparison) — check `AGENTS.md` «Журнал сессий» 2026-09-18 entry for exact rerun commands
-   and current state before starting new work on this track.
+   this session and Codex):** v3 (277 examples, 25 epochs, r=16 LoRA) regressed vs v2 — hallucinated
+   a made-up schema instead of the real one (8.9% schema-valid vs v2's ~50%). Diagnosed as
+   insufficient LoRA capacity for the more diverse dataset at only 25 repeats/example (vs v2's
+   100). Fix applied: LoRA rank 16→32 in `finetune_simple.py`. v4 training was just started when
+   the 2026-09-18 (продолжение) session ended — check `AGENTS.md` «Журнал сессий» 2026-09-18
+   (продолжение) entry for exact rerun/merge/GGUF commands and current state before continuing.
 
 **Working style preferences:**
 - Communicate in Russian, code/commits in English

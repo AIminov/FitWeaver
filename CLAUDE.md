@@ -36,11 +36,15 @@ Dataset expanded 59→277 examples / 44→56 groups via `docs/llm_finetune/build
 — a deterministic text-from-canonical template renderer (5 styles), not an LLM paraphrase (numeric
 fidelity guaranteed by construction), plus 12 new original groups. GGUF export pipeline confirmed
 working: `~/.unsloth/llama.cpp/convert_hf_to_gguf.py` → `llama-quantize.exe` → copy into
-`~/.lmstudio/models/<publisher>/<model>/*.gguf` (LM Studio only discovers models there). **Two
-background jobs were still running when this session ended** — v3 training on the 277-example
-dataset, and a base-model zero-shot baseline on the same 277 variants for a fair comparison; check
-status and rerun commands in `AGENTS.md` «Журнал сессий» 2026-09-18 before continuing. `src/garmin_fit/`
-untouched throughout.
+`~/.lmstudio/models/<publisher>/<model>/*.gguf` (LM Studio only discovers models there). v3
+(277 examples, 25 epochs, still r=16 LoRA) regressed badly vs v2 -- 8.9% schema-valid (was ~50%)
+and, worse, hallucinated a made-up schema (invented field names, invented step types) instead of
+the real one. Diagnosed as insufficient LoRA capacity: each example got only 25 repeats during
+training (v2's 59 examples got 100), not enough for a 1.4%-trainable-params LoRA adapter to lock
+in exact schema vocabulary across a 5x more diverse dataset. Fix applied: LoRA rank 16->32.
+**v4 training (r=32) was just started when this session ended** and may not have finished --
+check status and rerun/merge/GGUF commands in `AGENTS.md` «Журнал сессий» 2026-09-18 (продолжение)
+before continuing. `src/garmin_fit/` untouched throughout.
 
 ---
 

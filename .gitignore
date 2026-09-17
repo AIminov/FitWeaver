@@ -28,6 +28,7 @@ Build_artifacts/
 Output_fit/
 Workout_templates/
 runtime/
+unsloth_compiled_cache/
 
 # Local state and machine-specific files
 state.json

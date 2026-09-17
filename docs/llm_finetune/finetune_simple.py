@@ -66,10 +66,16 @@ def main(
     )
 
     # Setup LoRA
+    # r=32 (was 16): v3 (277 examples, 25 epochs -- same nominal repeat count as
+    # r=16/100-epoch v2's much smaller 59-example set) hallucinated a made-up
+    # schema (wrong field names, invented step types) instead of the real one --
+    # 3.8M trainable params (r=16) wasn't enough capacity to lock in exact
+    # vocabulary across a 5x larger, more diverse dataset. Doubling rank first;
+    # revisit epoch count too if this alone doesn't fix it.
     model = FastLanguageModel.get_peft_model(
         model,
-        r=16,
-        lora_alpha=16,
+        r=32,
+        lora_alpha=32,
         lora_dropout=0,  # 0 for Unsloth fast patching
         bias="none",
         use_gradient_checkpointing="unsloth",
