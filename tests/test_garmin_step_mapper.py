@@ -147,23 +147,41 @@ class TestExtractDateFromFilename(unittest.TestCase):
         result = extract_date_from_filename("")
         self.assertIsNone(result)
 
+    def _frozen_today(self, day):
+        """Patch datetime.date.today() (used inside the mapper) to a fixed date.
+
+        The mapper imports ``datetime`` locally and calls ``datetime.date.today()``;
+        subclassing keeps constructor/isoformat behavior intact while freezing 'now'.
+        """
+        from unittest import mock
+
+        real_date = datetime.date
+
+        class _FrozenDate(real_date):
+            @classmethod
+            def today(cls):
+                return day
+
+        return mock.patch.object(datetime, "date", _FrozenDate)
+
     def test_auto_year_future_date(self):
-        """A date that hasn't passed yet → current year."""
-        today = datetime.date.today()
-        # Build a date 30 days in the future
-        future = today + datetime.timedelta(days=30)
+        """A date that hasn't passed yet → stays in the current (frozen) year."""
+        # Fixed mid-year reference so +30/-30 days never cross a year boundary,
+        # making the assertion independent of when the suite is run.
+        today = datetime.date(2026, 3, 15)
+        future = today + datetime.timedelta(days=30)  # 2026-04-14, same year
         filename = f"W01_{future.month:02d}-{future.day:02d}_Mon_Easy"
-        result = extract_date_from_filename(filename)
-        expected = datetime.date(today.year, future.month, future.day).isoformat()
-        self.assertEqual(result, expected)
+        with self._frozen_today(today):
+            result = extract_date_from_filename(filename)
+        self.assertEqual(result, future.isoformat())
 
     def test_auto_year_past_date_bumps_to_next_year(self):
-        """A date that has already passed → next year."""
-        today = datetime.date.today()
-        # Build a date 30 days in the past
-        past = today - datetime.timedelta(days=30)
+        """A date that has already passed → bumps to the next year."""
+        today = datetime.date(2026, 3, 15)
+        past = today - datetime.timedelta(days=30)  # 2026-02-13, same year
         filename = f"W01_{past.month:02d}-{past.day:02d}_Mon_Easy"
-        result = extract_date_from_filename(filename)
+        with self._frozen_today(today):
+            result = extract_date_from_filename(filename)
         expected = datetime.date(today.year + 1, past.month, past.day).isoformat()
         self.assertEqual(result, expected)
 
