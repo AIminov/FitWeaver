@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased - Garmin calendar actions and paste fix
+
+- Garmin tab: a selected workout can now be copied to another date, moved to
+  another date, unscheduled (the template stays in the library) and pushed to
+  the watch. Actions record to the operations history and refresh the calendar.
+- Saving an edited Garmin workout from the Builder now updates the template in
+  place first (same workoutId, schedules stay valid); if Garmin rejects it or no
+  id is available it falls back to the replace flow with rollback.
+- Service layer: `garmin_calendar_edit.py` gained `copy_workout_to_date`,
+  `reschedule_garmin_event`, `unschedule_garmin_event`,
+  `push_garmin_workout_to_device`, `update_scheduled_workout_in_place` and
+  `save_edited_garmin_event` (11 new tests with a fake client).
+- Fix: Ctrl+V did nothing in GUI text areas — the paste handler generated a
+  `<<Paste>>` virtual event that Tk 8.6 on Windows has no handler for. Paste now
+  inserts the clipboard directly (selection-aware, undo preserved). Regression
+  tests in `tests/test_gui_paste.py` drive the handler method directly because
+  synthetic key-event dispatch is unreliable in this environment.
+
 ## 2026-12-19 - Repository hygiene and LLM tab extraction
 
 - Release v10.6.0: version was frozen at 10.5.0 (2026-09-02) despite a large feature

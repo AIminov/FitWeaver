@@ -831,30 +831,36 @@ class App(CalendarTabMixin, BuilderTabMixin, GarminTabMixin, LlmTabMixin, _AppBa
         p.after(100, lambda: _bind_sb_wheel(p))
 
     # ── Global text-widget bindings (clipboard + scroll) ─────────────────────
+    def _paste_from_clipboard(self, w) -> None:
+        """Insert the clipboard into a tk.Text widget, replacing any selection.
+
+        Direct clipboard insert (not a <<Paste>> virtual event): Tk 8.6 on
+        Windows has no <<Paste>> handler for Text, so the event-based approach
+        silently did nothing (2026-12-19 bug). clipboard_get() is Unicode-safe
+        and Text with undo=True records the insert/delete, so undo and encoding
+        semantics are kept. An empty or unreadable clipboard is a no-op.
+        Extracted as a method so tests can drive it without synthetic key
+        events (whose dispatch proved unreliable in this environment).
+        """
+        if str(w.cget("state")) == "disabled":
+            return
+        try:
+            text = self.clipboard_get()
+        except tk.TclError:
+            return  # clipboard empty or non-text
+        if str(w.cget("state")) == "disabled":
+            return
+        try:
+            w.delete("sel.first", "sel.last")
+        except tk.TclError:
+            pass  # nothing selected
+        w.insert("insert", text)
+
     def _setup_text_bindings(self):
         """Apply Ctrl+C/V/X/A and mousewheel to every tk.Text area in the app."""
 
         def _paste(e):
-            w = e.widget
-            if str(w.cget("state")) == "disabled":
-                return "break"
-            # Insert the clipboard directly. The previous implementation
-            # generated a <<Paste>> virtual event, but Tk 8.6 on Windows
-            # has no handler for it on this machine (verified: bind Text /
-            # widget / all were all empty), so Ctrl+V silently did nothing.
-            # clipboard_get() is Unicode-safe and Text(undo=True) records
-            # the insert/delete, so undo and encoding semantics are kept.
-            try:
-                text = self.clipboard_get()
-            except tk.TclError:
-                return "break"  # clipboard empty or non-text
-            if str(w.cget("state")) == "disabled":
-                return "break"
-            try:
-                w.delete("sel.first", "sel.last")
-            except tk.TclError:
-                pass  # nothing selected
-            w.insert("insert", text)
+            self._paste_from_clipboard(e.widget)
             return "break"
 
         def _copy(e):

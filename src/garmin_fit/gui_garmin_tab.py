@@ -61,10 +61,28 @@ class GarminTabMixin:
         self._gc_calendar_detail_var = tk.StringVar(value="")
         ttk.Label(calendar_tab, textvariable=self._gc_calendar_detail_var,
                   style="Status.TLabel").pack(fill="x", pady=(4, 0))
+        actions = ttk.Frame(calendar_tab)
+        actions.pack(anchor="e", pady=(4, 0))
+        self._gc_copy_btn = ttk.Button(
+            actions, text="📋 Копировать…",
+            command=self._gc_copy_selected_event, state="disabled")
+        self._gc_copy_btn.pack(side="left", padx=(0, 6))
+        self._gc_move_btn = ttk.Button(
+            actions, text="→ Перенести…",
+            command=self._gc_move_selected_event, state="disabled")
+        self._gc_move_btn.pack(side="left", padx=(0, 6))
+        self._gc_unschedule_btn = ttk.Button(
+            actions, text="⌀ Снять с календаря",
+            command=self._gc_unschedule_selected, state="disabled")
+        self._gc_unschedule_btn.pack(side="left", padx=(0, 6))
+        self._gc_push_btn = ttk.Button(
+            actions, text="⌚ На часы",
+            command=self._gc_push_selected, state="disabled")
+        self._gc_push_btn.pack(side="left", padx=(0, 6))
         self._gc_edit_event_btn = ttk.Button(
-            calendar_tab, text="Изменить выбранную тренировку Garmin",
+            actions, text="Изменить выбранную тренировку Garmin",
             command=self._gc_edit_selected_event, state="disabled")
-        self._gc_edit_event_btn.pack(anchor="e", pady=(4, 0))
+        self._gc_edit_event_btn.pack(side="left")
         self._gc_calendar_render()
 
         bar = ttk.Frame(library_tab)
@@ -198,12 +216,17 @@ class GarminTabMixin:
     def _gc_calendar_show_event(self, event: dict[str, str]) -> None:
         self._gc_selected_event = event
         editable = bool(event.get("schedule_id"))
+        has_workout = bool(event.get("workout_id"))
         detail = f"Garmin Connect · {event['date']} · {event['name']}"
         if not editable:
             detail += " · Garmin не передал ID записи; обновите календарь, чтобы редактировать"
         self._gc_calendar_detail_var.set(detail)
         self._gc_edit_event_btn.configure(
             state="normal" if editable else "disabled")
+        self._gc_move_btn.configure(state="normal" if editable else "disabled")
+        self._gc_unschedule_btn.configure(state="normal" if editable else "disabled")
+        self._gc_copy_btn.configure(state="normal" if has_workout else "disabled")
+        self._gc_push_btn.configure(state="normal" if has_workout else "disabled")
 
     def _gc_edit_selected_event(self) -> None:
         event = self._gc_selected_event
@@ -256,6 +279,164 @@ class GarminTabMixin:
                 self.after(0, self._end_operation, False)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    # ── Selected-event actions: copy / move / unschedule / push ───────────────
+
+    def _gc_ask_date(self, title: str, event: dict[str, str]) -> str | None:
+        """Modal YYYY-MM-DD picker seeded with the event's date; None on cancel."""
+        dialog = tk.Toplevel(self)
+        dialog.title(title)
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        tk.Label(
+            dialog,
+            text=(f"Тренировка: {event['name']}\n"
+                  f"Текущая дата: {event['date']}\n\n"
+                  "Новая дата (ГГГГ-ММ-ДД):"),
+            bg=BG, fg=FG, font=("Segoe UI", 9), justify="left",
+            padx=12, pady=(10, 4)).pack(anchor="w")
+        var = tk.StringVar(value=event["date"])
+        entry = ttk.Entry(dialog, textvariable=var, width=14)
+        entry.pack(padx=12)
+        result: list[str] = []
+
+        def ok() -> None:
+            try:
+                parsed = datetime.date.fromisoformat(var.get().strip())
+            except ValueError:
+                messagebox.showerror(
+                    "Неверная дата",
+                    "Введите дату в формате ГГГГ-ММ-ДД, например 2026-12-24.",
+                    parent=dialog)
+                return
+            result.append(parsed.isoformat())
+            dialog.destroy()
+
+        def cancel() -> None:
+            dialog.destroy()
+
+        btns = ttk.Frame(dialog)
+        btns.pack(pady=(8, 10))
+        ttk.Button(btns, text="OK", command=ok,
+                   style="Primary.TButton").pack(side="left", padx=4)
+        ttk.Button(btns, text="Отмена", command=cancel).pack(side="left", padx=4)
+        dialog.bind("<Return>", lambda _e: ok())
+        dialog.bind("<Escape>", lambda _e: cancel())
+        entry.focus_force()
+        entry.select_range(0, "end")
+        dialog.grab_set()
+        self.wait_window(dialog)
+        return result[0] if result else None
+
+    def _gc_event_worker(self, action_name: str, run) -> None:
+        """Run `run(client)` in a background thread with the standard plumbing.
+
+        `run` returns a short result string. The calendar reloads afterwards so
+        the user sees the change without a manual refresh.
+        """
+        email = self._active_profile_email
+        password = self.pass_var.get() or None
+        if not self._begin_operation(action_name):
+            return
+        self._gc_calendar_status_var.set(f"Выполняю: {action_name}…")
+
+        def worker() -> None:
+            try:
+                from garmin_fit.workflow import _connect_garmin_cli_client
+                client = _connect_garmin_cli_client(
+                    email=email, password=password, prompt_mfa=self._gui_mfa_prompt)
+                detail = run(client) or ""
+            except Exception as exc:
+                detail_msg = self._gc_friendly_error(exc, action_name.lower())
+                self.after(0, self._gc_calendar_status_var.set, f"Не удалось: {detail_msg}")
+                self.after(0, self._record_gc_operation, action_name, False, detail_msg)
+                self.after(0, self._log, f"[ERR] {action_name}: {detail_msg}")
+                self.after(0, self._end_operation, False)
+                return
+            self.after(0, self._record_gc_operation, action_name, True, detail)
+            self.after(0, self._gc_calendar_status_var.set, f"Готово: {action_name}")
+            self.after(0, self._log, f"[OK] {action_name}: {detail}")
+            self.after(0, self._end_operation, True)
+            self.after(250, self._gc_calendar_load)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _gc_copy_selected_event(self) -> None:
+        event = getattr(self, "_gc_selected_event", None)
+        if not event or not event.get("workout_id"):
+            return
+        if not self._active_profile_email:
+            messagebox.showwarning("Нет профиля", "Сначала выберите профиль Garmin.", parent=self)
+            return
+        new_date = self._gc_ask_date("Копировать тренировку", event)
+        if not new_date:
+            return
+        name = event["name"]
+
+        def run(client):
+            from garmin_fit.garmin_calendar_edit import copy_workout_to_date
+            new_id = copy_workout_to_date(
+                client, event["workout_id"], name=name, date=new_date)
+            return f"Копия «{name}» поставлена на {new_date}, ID шаблона {new_id}"
+
+        self._gc_event_worker(f"Копирование «{name}»", run)
+
+    def _gc_move_selected_event(self) -> None:
+        event = getattr(self, "_gc_selected_event", None)
+        if not event or not event.get("schedule_id"):
+            return
+        if not self._active_profile_email:
+            messagebox.showwarning("Нет профиля", "Сначала выберите профиль Garmin.", parent=self)
+            return
+        new_date = self._gc_ask_date("Перенос на дату", event)
+        if not new_date or new_date == event["date"]:
+            return
+        name = event["name"]
+
+        def run(client):
+            from garmin_fit.garmin_calendar_edit import reschedule_garmin_event
+            reschedule_garmin_event(client, event["schedule_id"], date=new_date)
+            return f"«{name}» перенесена: {event['date']} → {new_date}"
+
+        self._gc_event_worker(f"Перенос «{name}»", run)
+
+    def _gc_unschedule_selected(self) -> None:
+        event = getattr(self, "_gc_selected_event", None)
+        if not event or not event.get("schedule_id"):
+            return
+        if not self._active_profile_email:
+            messagebox.showwarning("Нет профиля", "Сначала выберите профиль Garmin.", parent=self)
+            return
+        if not messagebox.askyesno(
+                "Снять с календаря",
+                f"Снять «{event['name']}» с календаря {event['date']}?\n\n"
+                "Шаблон тренировки останется в библиотеке Garmin.",
+                parent=self):
+            return
+        name = event["name"]
+
+        def run(client):
+            from garmin_fit.garmin_calendar_edit import unschedule_garmin_event
+            unschedule_garmin_event(client, event["schedule_id"])
+            return f"«{name}» снята с календаря; шаблон сохранён в библиотеке"
+
+        self._gc_event_worker(f"Снятие «{name}» с календаря", run)
+
+    def _gc_push_selected(self) -> None:
+        event = getattr(self, "_gc_selected_event", None)
+        if not event or not event.get("workout_id"):
+            return
+        if not self._active_profile_email:
+            messagebox.showwarning("Нет профиля", "Сначала выберите профиль Garmin.", parent=self)
+            return
+        name = event["name"]
+
+        def run(client):
+            from garmin_fit.garmin_calendar_edit import push_garmin_workout_to_device
+            push_garmin_workout_to_device(client, event["workout_id"])
+            return f"«{name}» отправлена на последнее устройство"
+
+        self._gc_event_worker(f"Отправка «{name}» на часы", run)
 
     def _builder_load_garmin_event(self, workout, event: dict[str, str]) -> None:
         from garmin_fit.plan_domain import step_from_data, step_to_data

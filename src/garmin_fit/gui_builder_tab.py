@@ -917,9 +917,11 @@ class BuilderTabMixin:
             return
         if not messagebox.askyesno(
             "Сохранить изменения в Garmin Connect",
-            f"Загрузить новую версию «{workout.name}» на {event['date']} и убрать "
-            "старое назначение из календаря?\n\n"
-            "Исходный шаблон останется в библиотеке Garmin.",
+            f"Обновить шаблон «{workout.name}» на месте?\n\n"
+            "ID тренировки сохранится, все записи календаря с этим шаблоном "
+            "тоже изменятся.\n"
+            "Если Garmin отклонит обновление, будет загружена новая версия, "
+            "а старое назначение снято с календаря.",
             parent=self,
         ):
             return
@@ -932,7 +934,7 @@ class BuilderTabMixin:
 
         def worker() -> None:
             try:
-                from garmin_fit.garmin_calendar_edit import replace_scheduled_workout
+                from garmin_fit.garmin_calendar_edit import save_edited_garmin_event
                 from garmin_fit.workflow import _connect_garmin_cli_client
 
                 client = _connect_garmin_cli_client(
@@ -940,15 +942,7 @@ class BuilderTabMixin:
                     password=password,
                     prompt_mfa=self._gui_mfa_prompt,
                 )
-                new_id = replace_scheduled_workout(
-                    client, workout,
-                    old_schedule_id=event["schedule_id"],
-                    date=event["date"],
-                )
-                message = (
-                    f"Тренировка Garmin обновлена на {event['date']} · новая версия ID {new_id}. "
-                    "Исходный шаблон сохранён в библиотеке."
-                )
+                message = save_edited_garmin_event(client, workout, event=event)
                 self.after(0, self._result_var.set, message)
                 self.after(0, self._log, f"[OK] {message}")
                 self.after(0, self._record_gc_operation, "Изменение тренировки", True, message)
