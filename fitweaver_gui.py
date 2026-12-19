@@ -838,15 +838,23 @@ class App(CalendarTabMixin, BuilderTabMixin, GarminTabMixin, LlmTabMixin, _AppBa
             w = e.widget
             if str(w.cget("state")) == "disabled":
                 return "break"
+            # Insert the clipboard directly. The previous implementation
+            # generated a <<Paste>> virtual event, but Tk 8.6 on Windows
+            # has no handler for it on this machine (verified: bind Text /
+            # widget / all were all empty), so Ctrl+V silently did nothing.
+            # clipboard_get() is Unicode-safe and Text(undo=True) records
+            # the insert/delete, so undo and encoding semantics are kept.
             try:
-                # Let Tk's native Text binding handle the clipboard.  It is
-                # Unicode-safe on Windows and also preserves the widget's
-                # undo/selection semantics.  The explicit KeyPress binding
-                # below is needed for frozen builds where the class binding
-                # can differ between Tk versions.
-                w.event_generate("<<Paste>>")
+                text = self.clipboard_get()
             except tk.TclError:
-                pass
+                return "break"  # clipboard empty or non-text
+            if str(w.cget("state")) == "disabled":
+                return "break"
+            try:
+                w.delete("sel.first", "sel.last")
+            except tk.TclError:
+                pass  # nothing selected
+            w.insert("insert", text)
             return "break"
 
         def _copy(e):
