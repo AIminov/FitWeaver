@@ -1,5 +1,8 @@
 # GUI session (email, paths — no passwords)
 .gui_session.json
+# GUI runtime logs (Start-Process -RedirectStandardError; recreated every launch)
+.gui_stderr.log
+.gui_stdout.log
 
 # GUI SQLite working-copy sidecar (internal staging layer; YAML stays canonical)
 *.workdb
