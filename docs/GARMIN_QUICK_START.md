@@ -1,12 +1,21 @@
 # Garmin Fit Quick Start
 
+Все команды читают учётные данные Garmin из переменных окружения `GARMIN_EMAIL` и
+`GARMIN_PASSWORD` (флаги `--email` / `--password` тоже работают, но пароль в командной
+строке остаётся в истории шелла — не используйте его).
+
+Одноразовая настройка сессии (PowerShell; пароль не сохраняется на диск):
+
+```powershell
+$env:GARMIN_EMAIL = "your@email.com"
+$env:GARMIN_PASSWORD = "yourpassword"   # только для текущей сессии шелла
+```
+
 1. Удаляет из Garmin Connect тренировки FitWeaver за период с 1 по 30 июня 2026 года включительно.  
 Удаление реальное, потому что указан `--confirm`.
 
 ```powershell
 python -m garmin_fit.cli garmin-calendar-delete \
---email your@email.com \
---password yourpassword \
 --year 2026 \
 --from-date 2026-06-01 \
 --to-date 2026-06-30 \
@@ -19,8 +28,6 @@ python -m garmin_fit.cli garmin-calendar-delete \
 ```powershell
 python -m garmin_fit.cli garmin-calendar \
 --plan Plan/plan.yaml \
---email your@email.com \
---password yourpassword \
 --year 2026 \
 --dry-run
 ```
@@ -30,8 +37,6 @@ python -m garmin_fit.cli garmin-calendar \
 ```powershell
 python -m garmin_fit.cli garmin-calendar \
 --plan Plan/plan.yaml \
---email your@email.com \
---password yourpassword \
 --year 2026 \
 --from-date 2026-06-01 \
 --to-date 2026-06-30
@@ -41,8 +46,6 @@ python -m garmin_fit.cli garmin-calendar \
 
 ```powershell
 python -m garmin_fit.cli garmin-calendar-delete \
---email your@email.com \
---password yourpassword \
 --year 2026 \
 --from-date 2026-06-01 \
 --to-date 2026-06-30 \
@@ -53,8 +56,6 @@ python -m garmin_fit.cli garmin-calendar-delete \
 
 ```powershell
 python -m garmin_fit.cli garmin-calendar-delete \
---email your@email.com \
---password yourpassword \
 --year 2026 \
 --from-date 2026-06-01 \
 --to-date 2026-06-30 \
@@ -66,7 +67,5 @@ python -m garmin_fit.cli garmin-calendar-delete \
 
 ```powershell
 python -m garmin_fit.cli garmin-calendar-delete \
---email your@email.com \
---password yourpassword \
 --all --confirm
 ```
