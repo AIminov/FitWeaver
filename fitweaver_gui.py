@@ -47,7 +47,7 @@ if getattr(sys, "frozen", False):
 else:
     PROJECT_ROOT = Path(__file__).resolve().parent
 SESSION_FILE = PROJECT_ROOT / ".gui_session.json"
-APP_VERSION = "10.5.0"
+APP_VERSION = "10.6.0"
 LATEST_RELEASE_URL = "https://api.github.com/repos/AIminov/FitWeaver/releases/latest"
 
 sys.path.insert(0, str(PROJECT_ROOT / "src"))

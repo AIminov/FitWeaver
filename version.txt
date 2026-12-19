@@ -1,5 +1,5 @@
 FitWeaver
-v10.5.0 - 2026-09-02
+v10.6.0 - 2026-12-19
 
 History:
   Garmin          - v1: initial FIT generator, hardcoded templates
@@ -27,3 +27,7 @@ History:
   FitWeaver/v10.5.0 - v10.5.0 (2026-09-02): consistency pass — docs/journal split between
     CLAUDE.md and AGENTS.md, clean ruff across src/GUI/Scripts/tests, ruff target py310 to match
     requires-python; project folder renamed Garmin8.8 -> FitWeaver10.5
+  FitWeaver/v10.6.0 - v10.6.0 (2026-12-19): marked-plan LLM-free pipeline, free-text rules and
+    golden harness, Garmin duplicate replacement + upload preview, desktop reliability pass
+    (autosave, undo/redo, explicit dates, FIT provenance archiving), single build path (legacy
+    removed), GUI tabs modularized, docs consolidated into AGENTS.md

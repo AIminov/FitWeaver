@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-19 - Release v10.6.0
+
+Summary of everything since v10.5.0 (2026-09-02); the dated entries below keep the details.
+
+- **LLM-free plan input:** marked text format (`**** ШАГ ****`) compiles to YAML
+  deterministically via `marked_plan.py`; experimental compact `W/S/R/E/B` LLM protocol;
+  `free_text_rules.py` resolves 29/59 golden variants without an LLM; golden-dataset
+  evaluation harness (`llm/golden.py`, `eval_harness.py`) with fact-level comparison.
+- **Garmin Connect:** duplicate-replacement mode (skip / replace-with-rollback / copy)
+  with per-upload preview; explicit workout dates take precedence over filename dates;
+  FIT↔Garmin payload equivalence test.
+- **Desktop reliability pass** (from `docs/UX_CODE_AUDIT_2026-11-19.md`): autosave drafts
+  per profile, undo/redo for calendar and builder, shared plan-edits service, FIT build
+  provenance verification before archiving, stale generation results discarded, worker
+  inputs captured before launch.
+- **Code quality:** legacy template builder path removed (single build path); GUI tabs
+  (Builder, Garmin, Calendar) extracted into modules; FunctionGemma fine-tune experiment
+  removed; agent guidance consolidated into `AGENTS.md` (CLAUDE.md is now a pointer).
+
 ## 2026-11-21 - Offline candidate rules
 
 - Generate focused interpretation candidates from Russian workout phrases and measure
