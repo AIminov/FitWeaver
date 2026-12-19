@@ -307,6 +307,8 @@ def _build_json_schema_section() -> str:
             lines.append(f"- {type_val}: {', '.join(fields)}")
         return "\n".join(lines)
     except Exception:
+        # Silent "" would hide a broken schema section from the prompt entirely.
+        logger.warning("compact JSON-schema section failed to build; omitting it", exc_info=True)
         return ""
 
 
@@ -426,6 +428,8 @@ def get_system_prompt(
 
         profile = load_user_profile()
     except Exception:
+        # Missing/unreadable profile is a normal optional-input case; log at debug.
+        logger.debug("user profile unavailable for prompt; continuing without it", exc_info=True)
         profile = None
 
     return create_system_prompt(

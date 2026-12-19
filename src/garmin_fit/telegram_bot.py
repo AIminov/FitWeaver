@@ -1,4 +1,4 @@
-﻿"""
+"""
 Telegram Bot for Garmin FIT Generator.
 Accepts plan text -> generates YAML via LLM (LM Studio/Ollama) -> builds FIT files.
 """
@@ -1076,6 +1076,7 @@ async def delete_workout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                     await asyncio.to_thread(state.garmin_client.delete_workout, w["workoutId"])
                     deleted += 1
                 except Exception:
+                    logger.debug("Garmin delete failed for %s", w.get("workoutId"), exc_info=True)
                     failed += 1
             state.last_garmin_workout_ids = []
             await update.message.reply_text(_m(user_id, "delete_done", deleted=deleted, failed=failed))
@@ -1096,6 +1097,7 @@ async def delete_workout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             await asyncio.to_thread(state.garmin_client.delete_workout, wid)
             deleted += 1
         except Exception:
+            logger.debug("Garmin delete failed for %s", wid, exc_info=True)
             failed += 1
     state.last_garmin_workout_ids = []
     await update.message.reply_text(_m(user_id, "delete_done", deleted=deleted, failed=failed))
