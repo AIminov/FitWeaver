@@ -17,7 +17,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run_module(module: str, args: list[str]) -> int:
-	print(f"\n>> {module} {' '.join(args)}\n")
+	# Redact secret flag values (e.g. --password) before echoing: this line
+	# goes to the console and can end up in terminal scrollback or logs.
+	from .cli_runner import redact_args
+
+	print(f"\n>> {module} {' '.join(redact_args(args))}\n")
 	mod = importlib.import_module(module)
 	return mod.main(args) or 0
 
