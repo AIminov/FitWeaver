@@ -16,7 +16,7 @@ try {
 
     # Build from an isolated staging copy, not the live source tree. The
     # repo root also has a garmin_fit/ compatibility bridge package (see
-    # CLAUDE.md: "alias bridge layer, DO NOT edit directly") that only
+    # AGENTS.md: "alias bridge layer, DO NOT edit directly") that only
     # contains __init__.py and an empty llm/ dir -- it works at runtime via
     # a __path__.append() trick pointing at src/garmin_fit, but PyInstaller
     # auto-adds fitweaver_gui.py's own directory (the repo root) to its

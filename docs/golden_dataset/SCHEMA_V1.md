@@ -125,7 +125,7 @@ calls. Reasons:
   positional (`back_to_offset` is an index into that exact list). Splitting
   into stateful incremental calls reintroduces exactly the kind of
   index-bookkeeping problem `back_to_offset` already causes for humans (see
-  the "CRITICAL" section of `CLAUDE.md`) — now for the model instead of a UI.
+  the "CRITICAL" section of `AGENTS.md`) — now for the model instead of a UI.
 - `get_plan_json_schema()` (`llm/prompt.py:282`) already emits a JSON Schema
   generated from the same Pydantic models — that can be handed to
   FunctionGemma's function-calling format mechanically, keeping one source of
