@@ -288,13 +288,17 @@ class GarminTabMixin:
         dialog.title(title)
         dialog.transient(self)
         dialog.resizable(False, False)
+        # NOTE: the label widget's own pady option takes a single screen
+        # distance only — a (top, bottom) tuple raises TclError "bad screen
+        # distance" and leaves the dialog empty (2026-12-19 bug). The padding
+        # belongs to pack()/grid(), not to the widget config.
         tk.Label(
             dialog,
             text=(f"Тренировка: {event['name']}\n"
                   f"Текущая дата: {event['date']}\n\n"
                   "Новая дата (ГГГГ-ММ-ДД):"),
             bg=BG, fg=FG, font=("Segoe UI", 9), justify="left",
-            padx=12, pady=(10, 4)).pack(anchor="w")
+            padx=12).pack(anchor="w", pady=(10, 4))
         var = tk.StringVar(value=event["date"])
         entry = ttk.Entry(dialog, textvariable=var, width=14)
         entry.pack(padx=12)

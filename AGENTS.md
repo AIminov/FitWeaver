@@ -19,7 +19,12 @@ See `version.txt` for project version history. See `TODO.md` for the full task b
 
 ## Last session summary
 
-**As of 2026-09-27** — Marked plans compile to YAML without an LLM; conservative rules cover 29/59 valid golden variants. An experimental compact LLM output format and Garmin duplicate-replacement mode are implemented, pending live quality/account checks. Builder and Garmin Connect GUI tabs have separate modules. Product direction: small LLMs on a laptop CPU; the Telegram bot is deprioritized. Suite: 490 passed, 36 subtests (with the API extra). The per-session log lives in `AGENTS.md`; `version.txt` keeps version history.
+**As of 2026-12-19** — Repository audit done and v10.6.0 released; GUI wired to the local
+model endpoint; Ctrl+V paste fixed (direct clipboard insert); Garmin calendar gained
+copy/move/unschedule/push-to-watch actions plus in-place template save from the Builder;
+the Garmin Connect extra was missing on this machine and is now installed; the empty
+date-dialog bug (Label `pady` tuple) is fixed with regression coverage. Suite: 532 passed,
+9 skipped, 36 subtests. Live Garmin account/device checks remain pending.
 
 ---
 
@@ -409,6 +414,18 @@ Compact version injected into prompt with `get_system_prompt(include_json_schema
 ---
 
 ## Журнал сессий
+
+### 2026-12-19 — доводка Garmin-действий по итогам ручной проверки
+
+- Пользователь сообщил: диалоги «Перенести на дату» и «Копировать…» открываются пустыми.
+  Причина нашлась в `.gui_stderr.log`: `tk.Label(..., pady=(10, 4))` — опция label
+  принимает одно значение, TclError «bad screen distance», окно оставалось без
+  содержимого. Отступы перенесены в `.pack()`; регрессия `tests/test_gui_garmin_tab.py`
+  (диалог строится и содержит ≥3 виджетов). Прогон: 532 passed, ruff чист.
+- В TODO записано: визуальное выделение выбранной тренировки в календаре Garmin
+  (запрос пользователя: менять цвет чипа при нажатии) и живая проверка новых
+  действий на аккаунте Garmin.
+- Завершение дня по решению пользователя; GUI перезапущен с фиксом.
 
 ### 2026-12-19 — Garmin-календарь: копия, перенос, снятие, часы, on-place правка
 
