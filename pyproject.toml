@@ -9,12 +9,13 @@ description = "Generate Garmin FIT workout files from training plans."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "fit_tool",
-    "garmin-fit-sdk",
-    "PyYAML",
+    # Floors = versions the suite is tested with (2026-12-19); keep in sync with requirements.txt
+    "fit_tool>=0.9.16",
+    "garmin-fit-sdk>=21.214",
+    "PyYAML>=6.0",
     "pydantic>=2.0",
     "python-telegram-bot>=20.0",
-    "requests",
+    "requests>=2.31",
     "openai>=1.0",
 ]
 

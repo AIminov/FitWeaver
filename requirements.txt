@@ -1,15 +1,14 @@
 # NOTE: pyproject.toml is the canonical dependency source.
-# This file lists only the base runtime deps for a quick `pip install -r`.
+# This file mirrors its base runtime deps for a quick `pip install -r`;
+# tests/test_dependency_sync.py fails if the two drift apart.
 # For extras (garmin-calendar, api, build, gui) and dev tools use:
 #   pip install -e ".[dev]"   /   pip install -e ".[garmin-calendar,api,build,gui]"
 
-# Existing dependencies
-fit_tool
-garmin-fit-sdk
-pyyaml
-
-# New - Telegram bot + LLM client
-python-telegram-bot>=20.0
-requests
+# Floors = versions the test suite is verified with (2026-12-19)
+fit_tool>=0.9.16
+garmin-fit-sdk>=21.214
+PyYAML>=6.0
 pydantic>=2.0
+python-telegram-bot>=20.0
+requests>=2.31
 openai>=1.0
