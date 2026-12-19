@@ -56,8 +56,9 @@ See `version.txt` for project version history. See `TODO.md` for the full task b
    read-only calendar lookup confirmed one exact name/date match.
 4. Refine target-to-step scoring for complex source text, add precise free-text patterns,
    then choose an embedded llama-server/GGUF runtime only if model quality is acceptable.
-5. Code quality: move the LLM GUI tab into a module and consolidate shared state.
-   The YAML Calendar, Builder, and Garmin tabs have already moved.
+5. Code quality: consolidate shared state in `fitweaver_gui.py` and split out the profile
+   and common actions. The YAML Calendar, Builder, Garmin and LLM tabs have already moved
+   (LLM tab moved 2026-12-19; the file is 1583 lines).
 6. Expand the offline decision pilot with independently labeled cases. Compare local
    decision models against the existing candidate rules before considering integration.
 5. `TODO.md` lists every open task (only open ones). The Telegram bot is deprioritized.
@@ -408,6 +409,31 @@ Compact version injected into prompt with `get_system_prompt(include_json_schema
 ---
 
 ## Журнал сессий
+
+### 2026-12-19 — аудит репозитория и правки (релиз v10.6.0)
+
+- Версия поднята до v10.6.0 (`pyproject`, `garmin_fit.__version__`, GUI `APP_VERSION`,
+  `version.txt`, тест пакета); в CHANGELOG добавлена секция релиза v10.6.0. Версия
+  стояла на 10.5.0 с сентября, хотя с тех пор вышло много функциональности.
+- `runner.py` больше не печатает пароль в эхо-строке команды (переиспользован
+  `cli_runner.redact_args`). `garmin_fit_quick_start.md` перенесён в
+  `docs/GARMIN_QUICK_START.md`; примеры с паролем в командной строке заменены на
+  `GARMIN_EMAIL`/`GARMIN_PASSWORD`.
+- `docs/ROADMAP.md` заархивирован в `docs/history/ROADMAP_2026.md` (все итерации завершены);
+  сентябрьские записи журнала перенесены из AGENTS.md в
+  `docs/history/AGENTS_JOURNAL_2026.md`; в раздел Architecture добавлено описание
+  корнегового `sitecustomize.py` (перехват TMP/TEMP для всех процессов из этого дерева).
+- Базовые зависимости получили пины-флоры (fit_tool, garmin-fit-sdk, PyYAML, requests)
+  в `pyproject.toml` и `requirements.txt`; новый `tests/test_dependency_sync.py`
+  падает при расхождении двух файлов.
+- Тихие `except Exception` в `llm/prompt.py` заменены на логируемые fallback'и
+  (схема промпта — warning, профиль — debug); в боте ошибки поштучного удаления Garmin
+  пишутся в debug-лог.
+- LLM-вкладка вынесена из `fitweaver_gui.py` (2097 строк) в
+  `src/garmin_fit/gui_llm_tab.py` (`LlmTabMixin`, 21 метод, по образцу Builder/Garmin/
+  Calendar); модуль добавлен в `_GUI_ONLY` CLI-спеки. Коллизий имён между миксинами нет.
+- Прогон: 518 passed + 36 subtests, ruff чист, GUI smoke зелёный после переноса.
+  Живые проверки (пересборка exe, Garmin-аккаунт, часы) не выполнялись.
 
 ### 2026-12-19 — починка git-состояния и объединение документов
 

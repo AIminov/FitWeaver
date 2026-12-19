@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-19 - Repository hygiene and LLM tab extraction
+
+- Release v10.6.0: version was frozen at 10.5.0 (2026-09-02) despite a large feature
+  set landing since; bumped in pyproject, package `__version__`, GUI `APP_VERSION`
+  and `version.txt` (see the v10.6.0 summary section below).
+- `runner.py` redacts the `--password` value in its echoed command line; the Garmin
+  quick start moved from the repo root to `docs/GARMIN_QUICK_START.md` and now uses
+  `GARMIN_EMAIL`/`GARMIN_PASSWORD` instead of passwords on the command line.
+- `docs/ROADMAP.md` archived to `docs/history/ROADMAP_2026.md` (all iterations
+  completed); September session-journal entries moved from `AGENTS.md` to
+  `docs/history/AGENTS_JOURNAL_2026.md`; the root `sitecustomize.py` TMP/TEMP
+  redirect is now documented in AGENTS.md.
+- Base dependencies got tested version floors (fit_tool, garmin-fit-sdk, PyYAML,
+  requests) in pyproject and requirements.txt, plus `tests/test_dependency_sync.py`
+  guarding the mirror against drift.
+- Silent `except Exception` fallbacks in `llm/prompt.py` now log (schema section at
+  warning, user profile at debug); per-item Garmin delete failures in the bot log
+  at debug instead of vanishing.
+- The LLM generator tab moved out of `fitweaver_gui.py` (2097 -> 1583 lines) into
+  `src/garmin_fit/gui_llm_tab.py` (`LlmTabMixin`, 21 methods); the CLI exe spec
+  excludes the new module.
+
 ## 2026-12-19 - Release v10.6.0
 
 Summary of everything since v10.5.0 (2026-09-02); the dated entries below keep the details.
