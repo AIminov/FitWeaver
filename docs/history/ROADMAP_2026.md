@@ -1,5 +1,9 @@
 # Project Roadmap
 
+> **Архив (2026-12-19).** Все шесть итераций завершены (см. «Current Execution» ниже),
+> а «Planned: Garmin Calendar Export (v10)» давно релизнулась (v10.0). Документ сохранён
+> как история; актуальные приоритеты — в «Next tasks» внутри `AGENTS.md`.
+
 This roadmap is structured to improve the project without breaking the current workflow.
 
 ## Iteration 1: Project Baseline
