@@ -14,7 +14,6 @@ The top-level WorkoutPlanSchema can also generate a JSON Schema for the LLM prom
 from __future__ import annotations
 
 from datetime import date as CalendarDate
-
 from typing import Annotated, Any, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
